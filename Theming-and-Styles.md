@@ -66,3 +66,9 @@ Themes are stored as JSON files under `themes/` or the user config path (`~/.loc
 ```
 
 PicAudio supports instant hot-reloading: changing the theme in **Preferences → General & Appearance** updates the entire UI immediately without restart.
+
+---
+
+## Dynamic Theme Overrides via Plugins
+
+PicAudio also supports runtime dynamic theme overrides through `IThemePlugin` (e.g., synchronizing colors with Pywal palettes, desktop wallpaper accents, or OS system accents). Plugins can override individual semantic color tokens at runtime via `PicAudioThemeUpdateCallback`. See [[Plugin Developer Guide|Plugin-Developer-Guide#6-dynamic-theming-integration-ithemeplugin]] for details.
