@@ -45,3 +45,20 @@ PicAudio/
 ## Power-User Configurability Standards
 
 Every service, audio backend, DSP module, decoder, and metadata provider that contains modifiable parameters or runtime behaviors must expose corresponding configuration controls and enable/disable toggles in the **Preferences Dialog**. Configuration is stored persistently and applied dynamically at runtime to give power users complete control over playback behavior, system resource usage, and application ergonomics.
+
+---
+
+## Movable & Scalable UI Ergonomics
+
+All secondary windows, dialogs, floating overlays, and popup views adhere to consistent movable and scalable ergonomics:
+
+1. **Draggable & Movable Positioning**:
+   - Every dialog (`PreferencesDialog`, `TagEditorDialog`, `ShortcutsDialog`, `DiagnosticsDialog`, `AboutDialog`, `SleepTimerDialog`, `NewPlaylistDialog`, `RenamePlaylistDialog`, `DeleteConfirmDialog`, `OpenUrlDialog`, `QueueView` dialogs) incorporates a `MovableHeaderArea` allowing users to freely drag the window across the screen.
+   - Positions are bounded safely within viewport margins (`Overlay.overlay` safe constraints) to prevent off-screen loss.
+   - The DSP `EqualizerOverlay` can be repositioned anywhere over the player stage.
+   - The `MiniPlayer` leverages native window drag (`Window.startSystemMove`) to move seamlessly across Wayland, X11, Windows, and macOS.
+
+2. **Corner & Edge Scalability (Resizing)**:
+   - All popups, overlays, and mini-player containers provide a visual `ResizeGrip` handle at the bottom-right corner.
+   - Users can scale dimensions smoothly with enforced minimum constraints (`minWidth`, `minHeight`) preventing UI collapse.
+   - Internal layout managers and custom canvas elements (e.g. parametric EQ filter curves, album art, responsive grid cards) adapt dynamically to new sizes.
