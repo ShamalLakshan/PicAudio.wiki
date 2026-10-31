@@ -27,6 +27,17 @@ PicAudio allows installing, enabling, and managing third-party extensions direct
 
 ---
 
+## Viewing the Audio Spectrum Visualizer
+
+When a visualizer plugin (such as the reference `com.picaudio.spectrum` plugin) is enabled:
+- **Direct Transport Deck Button**: Click the **Equalizer** icon in the right controls of the bottom playback deck.
+- **Preferences Shortcut**: Click the **"Open Visualizer View"** button directly on the visualizer plugin card in **Preferences → Plugins & Extensions**.
+- **Keyboard Shortcut**: Press `Ctrl+N` to open the full-screen **Now Playing & Visualizer** stage.
+- **Sidebar & Menu**: Select **Now Playing** in the left sidebar or select **View → Now Playing** from the top menu bar.
+- **Toggle Wave vs Multi-Band Bars**: In the Now Playing view, click the style pill ("Wave" / "Bars") or click directly on the visualizer card to toggle between fluid harmonic waveform and the plugin's real-time FFT spectrum bars.
+
+---
+
 ## Standard Plugin Directories (Cross-Platform)
 
 PicAudio scans the following directories on startup and when rescanning:
