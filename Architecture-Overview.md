@@ -39,3 +39,9 @@ PicAudio/
    - Public plugin C ABI headers.
    - Does NOT include internal `core/` or `adapters/` headers.
    - C-ABI safe POD structs and pure virtual interfaces ensuring compiler independence across dynamic library boundaries.
+
+---
+
+## Power-User Configurability Standards
+
+Every service, audio backend, DSP module, decoder, and metadata provider that contains modifiable parameters or runtime behaviors must expose corresponding configuration controls and enable/disable toggles in the **Preferences Dialog**. Configuration is stored persistently and applied dynamically at runtime to give power users complete control over playback behavior, system resource usage, and application ergonomics.
