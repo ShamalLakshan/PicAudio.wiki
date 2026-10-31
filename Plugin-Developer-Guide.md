@@ -20,6 +20,7 @@ Public SDK headers are located in `sdk/include/picaudio/plugin/`:
 - `IVisualizerPlugin.hpp`: Real-time audio PCM buffer and frequency spectrum interface.
 - `ILibraryPlugin.hpp`: Lyrics fetching, metadata enrichment, and scrobbling interface.
 - `IPlayerPlugin.hpp`: Pre/post DSP audio processing hooks and playback event callbacks.
+- `IThemePlugin.hpp`: Dynamic runtime UI theme tokens and color override callbacks.
 
 Compatibility headers are also provided under `sdk/include/parakeet/plugin/` for backwards compatibility.
 
@@ -56,7 +57,7 @@ Every plugin directory must contain a valid `plugin.json` adhering to the manife
 | `description` | string | Yes | Brief description of functionality. |
 | `homepage` | string | No | Website or repository URL. |
 | `targetApiVersion` | string | Yes | Targeted PicAudio SDK version (`1.0.0`). |
-| `capabilities` | array | Yes | List of implemented capabilities: `"visualizer"`, `"lyrics"`, `"scrobbler"`, `"dsp"`, `"library"`. |
+| `capabilities` | array | Yes | List of implemented capabilities: `"visualizer"`, `"lyrics"`, `"scrobbler"`, `"dsp"`, `"library"`, `"theme"`. |
 | `entryPoint` | string | No | Custom shared library file name. If omitted, PicAudio auto-detects libraries in the directory. |
 | `minHostVersion` | string | No | Minimum supported PicAudio player version. |
 
@@ -142,6 +143,57 @@ public:
     virtual void onPlaybackStateChanged(PicAudioPlaybackState state);
 };
 ```
+
+### IThemePlugin
+
+Implemented for dynamic theming, runtime palette customization, and desktop environment color synchronization (e.g., Pywal, desktop wallpaper accent extraction, platform accent sync).
+
+```cpp
+class IThemePlugin {
+public:
+    virtual ~IThemePlugin() = default;
+
+    /**
+     * @brief Registers the host callback allowing the plugin to push dynamic color updates at runtime.
+     * @param hostContext Opaque pointer passed back in callback invocations.
+     * @param callback Function to call when theme colors change.
+     */
+    virtual void setHostThemeCallback(void* hostContext, PicAudioThemeUpdateCallback callback);
+
+    /**
+     * @brief Query active theme color overrides provided by this plugin.
+     * @param outTokens Caller buffer to populate with key-value color pairs.
+     * @param maxTokens Maximum capacity of outTokens.
+     * @return Number of tokens written.
+     */
+    virtual size_t getThemeOverrides(PicAudioColorToken* outTokens, size_t maxTokens);
+
+    /**
+     * @brief Called when the host switches base themes.
+     * @param themeId Base theme identifier.
+     */
+    virtual void onBaseThemeChanged(const char* themeId);
+};
+```
+
+#### Modifiable Color Tokens
+Plugins can dynamically override any standard UI color token recognized by PicAudio:
+
+| Token Key | Description |
+|---|---|
+| `background` | Primary application window and panel background. |
+| `surface` | Surface background for lists, cards, and views. |
+| `surfaceElevated` | Elevated card surfaces, popups, and floating decks. |
+| `panelBorder` | Border separators between sidebars, viewport, and decks. |
+| `accent` | Main accent color (playback progress, active buttons, focus). |
+| `accentHover` | Hover/pressed accent tint. |
+| `textPrimary` | High-contrast body and heading text. |
+| `textSecondary` | Subdued secondary metadata (artist, album, duration). |
+| `textMuted` | Low-contrast tertiary text (track numbers, file formats). |
+| `selection` | Item selection highlight background. |
+| `error` | Error badges and failure alerts. |
+| `warning` | Warning notifications and caution chips. |
+| `success` | Success banners and confirmations. |
 
 ---
 
@@ -264,80 +316,101 @@ set_target_properties(my_visualizer PROPERTIES
 
 ---
 
-## 6. Beginner Plugin Projects & Ideas
+## 6. Dynamic Theming Integration (`IThemePlugin`)
 
-Here are five beginner-friendly projects that demonstrate key SDK features:
+PicAudio allows plugins to dynamically control and override application theme tokens at runtime. This enables integrations such as:
+- **Pywal & Matugen Palette Sync**: Reading generated terminal/desktop color schemes and updating PicAudio instantly without restart.
+- **Dynamic Accent Extraction**: Synchronizing player colors with the OS desktop accent or current album artwork.
+- **Custom Aesthetic Schemes**: Providing external dynamic shaders, high-contrast accessibility profiles, or time-of-day tints.
 
-### 1. Discord Rich Presence (RPC)
-- **Interface**: `IPlayerPlugin` (`capabilities: ["dsp"]`)
-- **What it does**: Displays what you are listening to in Discord ("Listening to *Artist - Track*").
-- **Key Methods**:
-  ```cpp
-  void onTrackStarted(const PicAudioTrackInfo* track) override {
-      // Send track->title and track->artist to discord-rpc library
-  }
-  void onPlaybackStateChanged(PicAudioPlaybackState state) override {
-      // Update Discord presence to playing / paused / stopped
-  }
-  ```
+### How Theme Overrides Work
 
-### 2. Stereo Channel Panner / Balance Controller
-- **Interface**: `IPlayerPlugin` (`capabilities: ["dsp"]`)
-- **What it does**: Adds a stereo balance knob (panning left/right).
-- **Key Methods**:
-  ```cpp
-  void onPreDsp(float* buffer, size_t frames, uint32_t sampleRate, uint8_t channels) override {
-      if (channels != 2) return;
-      for (size_t i = 0; i < frames; ++i) {
-          buffer[i * 2 + 0] *= leftGain;   // Left channel
-          buffer[i * 2 + 1] *= rightGain;  // Right channel
-      }
-  }
-  ```
+1. **Advertise Capability**: Declare `"theme"` in `plugin.json` under `capabilities` and return `picaudio::plugin::PICAUDIO_CAP_THEME` from `getCapabilities()`.
+2. **Initial Query**: When enabled, the host calls `getThemeOverrides()` to retrieve initial color key-value pairs and applies them to the active theme palette.
+3. **Live Push Callback**: The host invokes `setHostThemeCallback(hostContext, callback)`. The plugin can call this callback at any time (e.g., when a file watcher detects that `~/.cache/wal/colors.json` has updated) to push fresh color tokens immediately.
+4. **Base Theme Change**: If the user switches base themes in preferences (e.g., Dark Studio to Light), the host invokes `onBaseThemeChanged(themeId)`, giving the plugin an opportunity to re-adjust its palette.
 
-### 3. Listening History / CSV Diary Exporter
-- **Interface**: `ILibraryPlugin` (`capabilities: ["scrobbler", "library"]`)
-- **What it does**: Logs every track that plays past the scrobble threshold into a local CSV file on disk.
-- **Key Methods**:
-  ```cpp
-  void onTrackScrobbled(const PicAudioTrackInfo* track, uint64_t timestamp) override {
-      std::ofstream logFile(m_logPath, std::ios::app);
-      logFile << timestamp << ",\"" << track->artist << "\",\""
-              << track->title << "\",\"" << track->album << "\"\n";
-  }
-  ```
+### Minimal Theme Plugin Example
 
-### 4. Simple Stereo Peak / VU Meter
-- **Interface**: `IVisualizerPlugin` (`capabilities: ["visualizer"]`)
-- **What it does**: Computes peak volume levels for Left and Right channels for rendering in VU meter UI components.
-- **Key Methods**:
-  ```cpp
-  void processAudioBuffer(const float* buffer, size_t frames,
-                          uint32_t sampleRate, uint8_t channels) override {
-      float peakL = 0.0f, peakR = 0.0f;
-      for (size_t i = 0; i < frames; ++i) {
-          peakL = std::max(peakL, std::abs(buffer[i * channels + 0]));
-          if (channels > 1) {
-              peakR = std::max(peakR, std::abs(buffer[i * channels + 1]));
-          }
-      }
-      m_peakLeft = peakL;
-      m_peakRight = peakR;
-  }
-  ```
+```cpp
+#include <picaudio/plugin/Defines.hpp>
+#include <picaudio/plugin/IPlugin.hpp>
+#include <picaudio/plugin/IThemePlugin.hpp>
+#include <array>
 
-### 5. Custom Lyrics Directory Loader
-- **Interface**: `ILibraryPlugin` (`capabilities: ["lyrics"]`)
-- **What it does**: Automatically looks for synchronized `.lrc` files in a dedicated central directory (e.g. `~/Music/Lyrics/`).
-- **Key Methods**:
-  ```cpp
-  size_t fetchLyrics(const char* artist, const char* title,
-                     char* outBuffer, size_t maxLen) override {
-      std::string fileName = std::string(artist) + " - " + title + ".lrc";
-      std::filesystem::path lrcPath = m_lyricsDir / fileName;
-      if (std::filesystem::exists(lrcPath)) {
-          // Read into outBuffer up to maxLen bytes
-      }
-      return bytesRead;
-  }
-  ```
+namespace {
+
+class DynamicThemePlugin final : public picaudio::plugin::IPicAudioPlugin,
+                                 public picaudio::plugin::IThemePlugin {
+public:
+    [[nodiscard]] const char* getId() const noexcept override { return "com.example.waltheme"; }
+    [[nodiscard]] const char* getName() const noexcept override { return "Dynamic Wal Theme"; }
+    [[nodiscard]] const char* getVersion() const noexcept override { return "1.0.0"; }
+    [[nodiscard]] const char* getAuthor() const noexcept override { return "Community"; }
+    [[nodiscard]] const char* getDescription() const noexcept override {
+        return "Syncs player colors with external Pywal palette.";
+    }
+
+    [[nodiscard]] uint32_t getCapabilities() const noexcept override {
+        return picaudio::plugin::PICAUDIO_CAP_THEME;
+    }
+
+    bool initialize() override { return true; }
+    void shutdown() override { m_callback = nullptr; }
+
+    void* getCapabilityInterface(uint32_t capability) override {
+        if (capability == picaudio::plugin::PICAUDIO_CAP_THEME) {
+            return static_cast<picaudio::plugin::IThemePlugin*>(this);
+        }
+        return nullptr;
+    }
+
+    void setHostThemeCallback(void* hostContext,
+                              picaudio::plugin::PicAudioThemeUpdateCallback callback) override {
+        m_hostContext = hostContext;
+        m_callback = callback;
+    }
+
+    size_t getThemeOverrides(picaudio::plugin::PicAudioColorToken* outTokens,
+                             size_t maxTokens) override {
+        if (!outTokens || maxTokens < 3) return 0;
+
+        outTokens[0] = {"background", "#0f141c"};
+        outTokens[1] = {"surface", "#151b26"};
+        outTokens[2] = {"accent", "#e06c75"};
+        return 3;
+    }
+
+    void onBaseThemeChanged(const char* themeId) override {
+        // Optionally adjust palette depending on whether themeId is light or dark
+        (void)themeId;
+    }
+
+    // Called when external palette file changes
+    void pushNewPalette(const char* bg, const char* surface, const char* accent) {
+        if (!m_callback || !m_hostContext) return;
+
+        std::array<picaudio::plugin::PicAudioColorToken, 3> tokens{{
+            {"background", bg},
+            {"surface", surface},
+            {"accent", accent}
+        }};
+        m_callback(m_hostContext, tokens.data(), tokens.size());
+    }
+
+private:
+    void* m_hostContext{nullptr};
+    picaudio::plugin::PicAudioThemeUpdateCallback m_callback{nullptr};
+};
+
+} // namespace
+
+extern "C" {
+PICAUDIO_PLUGIN_EXPORT picaudio::plugin::IPicAudioPlugin* create_plugin() {
+    return new (std::nothrow) DynamicThemePlugin();
+}
+PICAUDIO_PLUGIN_EXPORT void destroy_plugin(picaudio::plugin::IPicAudioPlugin* plugin) {
+    delete plugin;
+}
+}
+```

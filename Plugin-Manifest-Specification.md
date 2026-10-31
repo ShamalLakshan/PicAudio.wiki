@@ -32,7 +32,7 @@ Every PicAudio dynamic plugin must include a `plugin.json` file in its root dire
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["visualizer", "lyrics", "scrobbler", "dsp", "library"]
+        "enum": ["visualizer", "lyrics", "scrobbler", "dsp", "library", "theme"]
       }
     },
     "entryPoint": { "type": "string" },
@@ -69,6 +69,7 @@ Plugins declare supported capability ports via the `capabilities` array:
 - `"scrobbler"`: Listens to track play completion events via `ILibraryPlugin` to log or submit plays.
 - `"dsp"`: Provides pre- and post-processing audio hooks via `IPlayerPlugin`.
 - `"library"`: Enriches metadata tags, indexes tracks, and monitors audio files.
+- `"theme"`: Overrides runtime UI theme color tokens and provides dynamic external palette synchronization (e.g. Pywal, wallpaper-derived accents) via `IThemePlugin`.
 
 ---
 

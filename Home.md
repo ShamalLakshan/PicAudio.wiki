@@ -13,9 +13,8 @@ This wiki contains documentation for users, audio enthusiasts, and third-party p
 - **[[Theming and Styles|Theming-and-Styles]]**: How to customize colors, fonts, and borders or author custom JSON themes.
 
 ### For Plugin Developers (PicAudio SDK)
-- **[[Plugin Developer Guide|Plugin-Developer-Guide]]**: Complete guide to creating dynamic C-ABI plugins with lifecycle hooks, PCM audio processing, and worked CMake examples.
+- **[[Plugin Developer Guide|Plugin-Developer-Guide]]**: Complete guide to creating dynamic C-ABI plugins with lifecycle hooks, PCM audio processing, dynamic theming, and worked CMake examples.
 - **[[Plugin Manifest Specification|Plugin-Manifest-Specification]]**: Formal JSON manifest specification (`plugin.json`), versioning conventions, and capability flags.
-- **[[Beginner Plugin Ideas|Plugin-Developer-Guide#beginner-plugin-projects--ideas]]**: Practical worked ideas including Discord Rich Presence, Stereo Panning DSP, CSV Listening Diaries, and VU Meters.
 
 ### Architecture & Internals
 - **[[Architecture Overview|Architecture-Overview]]**: Hexagonal architecture boundaries, decoupling `core/`, `adapters/`, and `sdk/`.
