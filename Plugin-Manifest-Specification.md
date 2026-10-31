@@ -32,7 +32,21 @@ Every PicAudio dynamic plugin must include a `plugin.json` file in its root dire
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["visualizer", "lyrics", "scrobbler", "dsp", "library", "theme"]
+        "enum": ["visualizer", "lyrics", "scrobbler", "dsp", "library", "theme", "ui"]
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "tooltip": { "type": "string" },
+          "iconName": { "type": "string" },
+          "isPrimary": { "type": "boolean" }
+        }
       }
     },
     "entryPoint": { "type": "string" },
@@ -55,6 +69,7 @@ Every PicAudio dynamic plugin must include a `plugin.json` file in its root dire
 | `homepage` | `string` | No | Project URL or repository. |
 | `targetApiVersion` | `string` | **Yes** | Target PicAudio SDK API version (e.g. `1.0.0`). |
 | `capabilities` | `array` | **Yes** | List of capability flags implemented by the plugin. |
+| `actions` | `array` | No | Custom action buttons rendered on the plugin's card in Preferences (`id`, `label`, `tooltip`, `iconName`, `isPrimary`). |
 | `entryPoint` | `string` | No | Custom dynamic library filename. If omitted, PicAudio searches standard platform library names (`*.so`, `*.dll`, `*.dylib`). |
 | `minHostVersion` | `string` | No | Minimum supported PicAudio player version. |
 
@@ -70,6 +85,7 @@ Plugins declare supported capability ports via the `capabilities` array:
 - `"dsp"`: Provides pre- and post-processing audio hooks via `IPlayerPlugin`.
 - `"library"`: Enriches metadata tags, indexes tracks, and monitors audio files.
 - `"theme"`: Overrides runtime UI theme color tokens and provides dynamic external palette synchronization (e.g. Pywal, wallpaper-derived accents) via `IThemePlugin`.
+- `"ui"`: Provides custom popup dialogs/windows (`IUiPlugin::showWindow`), registers dynamic action buttons (`PicAudioCustomAction`), and triggers host UI navigation and toast banners.
 
 ---
 

@@ -21,6 +21,7 @@ Public SDK headers are located in `sdk/include/picaudio/plugin/`:
 - `ILibraryPlugin.hpp`: Lyrics fetching, metadata enrichment, and scrobbling interface.
 - `IPlayerPlugin.hpp`: Pre/post DSP audio processing hooks and playback event callbacks.
 - `IThemePlugin.hpp`: Dynamic runtime UI theme tokens and color override callbacks.
+- `IUiPlugin.hpp`: Custom popup windows, preference card buttons, and host UI navigation callbacks.
 
 Compatibility headers are also provided under `sdk/include/parakeet/plugin/` for backwards compatibility.
 
@@ -57,7 +58,8 @@ Every plugin directory must contain a valid `plugin.json` adhering to the manife
 | `description` | string | Yes | Brief description of functionality. |
 | `homepage` | string | No | Website or repository URL. |
 | `targetApiVersion` | string | Yes | Targeted PicAudio SDK version (`1.0.0`). |
-| `capabilities` | array | Yes | List of implemented capabilities: `"visualizer"`, `"lyrics"`, `"scrobbler"`, `"dsp"`, `"library"`, `"theme"`. |
+| `capabilities` | array | Yes | List of implemented capabilities: `"visualizer"`, `"lyrics"`, `"scrobbler"`, `"dsp"`, `"library"`, `"theme"`, `"ui"`. |
+| `actions` | array | No | Custom action buttons rendered on the plugin's card in Preferences (`id`, `label`, `tooltip`, `iconName`, `isPrimary`). |
 | `entryPoint` | string | No | Custom shared library file name. If omitted, PicAudio auto-detects libraries in the directory. |
 | `minHostVersion` | string | No | Minimum supported PicAudio player version. |
 
@@ -194,6 +196,63 @@ Plugins can dynamically override any standard UI color token recognized by PicAu
 | `error` | Error badges and failure alerts. |
 | `warning` | Warning notifications and caution chips. |
 | `success` | Success banners and confirmations. |
+
+### IUiPlugin
+
+Implemented for plugins that provide custom popup windows, standalone dialogs, or customizable action buttons rendered directly on their Preferences card.
+
+Third-party developers packaging plugins for pre-built binaries (AppImage, Portable) use `IUiPlugin` to expose custom controls without modifying the host C++ or QML code.
+
+```cpp
+class IUiPlugin {
+public:
+    virtual ~IUiPlugin() = default;
+
+    /**
+     * @brief Registers host-provided UI services (navigation, toasts) with the plugin.
+     * @param services Pointer to host UI services table.
+     */
+    virtual void setHostUiServices(const PicAudioHostUiServices* services);
+
+    /**
+     * @brief Query custom action buttons that should appear on the plugin's preferences card.
+     * @param outActions Caller-allocated buffer to populate with action descriptors.
+     * @param maxActions Maximum capacity of outActions buffer.
+     * @return Number of custom actions populated.
+     */
+    virtual size_t getCustomActions(PicAudioCustomAction* outActions, size_t maxActions);
+
+    /**
+     * @brief Invoked when a user clicks one of the plugin's custom action buttons.
+     * @param actionId Action identifier matching PicAudioCustomAction::id.
+     * @return true if action was successfully handled, false otherwise.
+     */
+    virtual bool triggerAction(const char* actionId);
+
+    /**
+     * @brief Requests the plugin to display its standalone popup window or dialog.
+     * @return true if window was displayed, false if unsupported or failed.
+     */
+    virtual bool showWindow();
+
+    /**
+     * @brief Requests the plugin to hide its standalone popup window.
+     * @return true if window was hidden, false if unsupported.
+     */
+    virtual bool hideWindow();
+
+    /**
+     * @brief Queries whether the plugin's popup window is currently visible.
+     */
+    [[nodiscard]] virtual bool isWindowVisible() const;
+};
+```
+
+#### Host UI Services (`PicAudioHostUiServices`)
+
+The host provides C-ABI callbacks to the plugin via `setHostUiServices()`:
+- `navigateToView(void* hostContext, int viewMode)`: Request the player workspace to navigate to a specific view (e.g., Now Playing / Visualizer).
+- `showToast(void* hostContext, const char* message, const char* level)`: Display an in-app non-blocking toast notification banner (`"info"`, `"success"`, `"warning"`, `"error"`).
 
 ---
 
