@@ -5,6 +5,8 @@
 ---
 
 ### User Guides
+- **[[Library & Playlists|Library-Playlists-and-Tagging]]**
+- **[[Equalizer & AutoEq|Parametric-Equalizer-and-AutoEq]]**
 - **[[Installing Plugins|Installing-and-Managing-Plugins]]**
 - **[[Theming & Styles|Theming-and-Styles]]**
 
@@ -18,6 +20,7 @@
 
 ### Internals
 - **[[Architecture Overview|Architecture-Overview]]**
+- **[[UI Architecture Spec|UI-Architecture-Specification]]**
 
 ---
 

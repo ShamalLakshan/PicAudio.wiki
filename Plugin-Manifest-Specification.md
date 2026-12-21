@@ -1,6 +1,8 @@
 # Plugin Manifest Specification
 
-Every PicAudio dynamic plugin must include a `plugin.json` file in its root directory. This manifest provides the runtime loader with metadata, author identity, targeted API version, and declared capabilities.
+Every PicAudio dynamic plugin must include a `plugin.json` file in its root directory (or one directory level deep inside a `.paplugin` archive). The manifest describes identity, targeted C ABI version, entry library, and declared capabilities.
+
+The formal JSON Schema is maintained in the repository at `docs/plugin-schema.json`.
 
 ---
 
@@ -21,18 +23,31 @@ Every PicAudio dynamic plugin must include a `plugin.json` file in its root dire
     "capabilities"
   ],
   "properties": {
-    "id": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]+$" },
     "name": { "type": "string" },
-    "version": { "type": "string" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-zA-Z0-9.]+)?$" },
     "author": { "type": "string" },
     "description": { "type": "string" },
-    "homepage": { "type": "string" },
-    "targetApiVersion": { "type": "string" },
+    "homepage": { "type": "string", "format": "uri" },
+    "targetApiVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "capabilities": {
       "type": "array",
+      "uniqueItems": true,
       "items": {
         "type": "string",
-        "enum": ["visualizer", "lyrics", "scrobbler", "dsp", "library", "theme", "ui"]
+        "enum": [
+          "playback_events",
+          "lyrics",
+          "scrobbler",
+          "metadata_enricher",
+          "library_events",
+          "dsp",
+          "visualizer",
+          "theme",
+          "ui",
+          "codec",
+          "settings"
+        ]
       }
     },
     "actions": {
@@ -51,7 +66,8 @@ Every PicAudio dynamic plugin must include a `plugin.json` file in its root dire
     },
     "entryPoint": { "type": "string" },
     "minHostVersion": { "type": "string" }
-  }
+  },
+  "additionalProperties": true
 }
 ```
 
@@ -61,36 +77,40 @@ Every PicAudio dynamic plugin must include a `plugin.json` file in its root dire
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `id` | `string` | **Yes** | Unique reverse-DNS identifier (e.g. `com.picaudio.spectrum`). Must contain alphanumeric characters, dots, or underscores. |
-| `name` | `string` | **Yes** | Display name presented in UI views and preferences. |
+| `id` | `string` | **Yes** | Unique reverse-DNS identifier (e.g. `com.example.listenbrainz`). Allowed characters: alphanumeric, `.`, `_`, `-`. |
+| `name` | `string` | **Yes** | Human-readable display name shown in Preferences. |
 | `version` | `string` | **Yes** | Semantic version string of the plugin (e.g. `1.0.0`). |
-| `author` | `string` | **Yes** | Author name or organization. |
-| `description` | `string` | **Yes** | Human-readable explanation of features. |
+| `author` | `string` | **Yes** | Author or team name. |
+| `description` | `string` | **Yes** | Short summary of what the plugin does. |
 | `homepage` | `string` | No | Project URL or repository. |
-| `targetApiVersion` | `string` | **Yes** | Target PicAudio SDK API version (e.g. `1.0.0`). |
-| `capabilities` | `array` | **Yes** | List of capability flags implemented by the plugin. |
-| `actions` | `array` | No | Custom action buttons rendered on the plugin's card in Preferences (`id`, `label`, `tooltip`, `iconName`, `isPrimary`). |
-| `entryPoint` | `string` | No | Custom dynamic library filename. If omitted, PicAudio searches standard platform library names (`*.so`, `*.dll`, `*.dylib`). |
-| `minHostVersion` | `string` | No | Minimum supported PicAudio player version. |
+| `targetApiVersion` | `string` | **Yes** | Target PicAudio C ABI version (e.g. `"2.1.0"` or `"2.0.0"`). |
+| `capabilities` | `array` | **Yes** | Unique list of capability names implemented by the plugin. |
+| `actions` | `array` | No | Optional static descriptors for custom action buttons (`id`, `label`, `tooltip`, `iconName`, `isPrimary`). |
+| `entryPoint` | `string` | No | Optional safe relative path to the shared library inside the plugin directory. Path traversal sequences are rejected. |
+| `minHostVersion` | `string` | No | Optional minimum PicAudio host version requirement. |
 
 ---
 
 ## Capabilities
 
-Plugins declare supported capability ports via the `capabilities` array:
+Plugins declare implemented C ABI vtables via `capabilities`:
 
-- `"visualizer"`: Consumes real-time PCM audio buffer streams via `IVisualizerPlugin` to calculate spectrum bands and meters.
-- `"lyrics"`: Retrieves synchronized `.lrc` or plain text lyrics via `ILibraryPlugin`.
-- `"scrobbler"`: Listens to track play completion events via `ILibraryPlugin` to log or submit plays.
-- `"dsp"`: Provides pre- and post-processing audio hooks via `IPlayerPlugin`.
-- `"library"`: Enriches metadata tags, indexes tracks, and monitors audio files.
-- `"theme"`: Overrides runtime UI theme color tokens and provides dynamic external palette synchronization (e.g. Pywal, wallpaper-derived accents) via `IThemePlugin`.
-- `"ui"`: Provides custom popup dialogs/windows (`IUiPlugin::showWindow`), registers dynamic action buttons (`PicAudioCustomAction`), and triggers host UI navigation and toast banners.
+- `"playback_events"`: Receives track start, state change, position, and seek events (`PicAudioPlaybackEventsVtable`).
+- `"lyrics"`: Provides plain or synchronized `.lrc` lyrics off the UI thread (`PicAudioLyricsVtable`).
+- `"scrobbler"`: Receives now-playing and scrobble threshold notifications (`PicAudioScrobblerVtable`).
+- `"metadata_enricher"`: Enriches track metadata tags (`PicAudioMetadataVtable`).
+- `"library_events"`: Receives track-indexed and library scan completion events (`PicAudioLibraryEventsVtable`).
+- `"dsp"`: Registers an audio DSP processing node into `DspRegistry` (`PicAudioDspVtable`).
+- `"visualizer"`: Supplies a custom spectrum visualizer alongside built-in modes (`PicAudioVisualizerVtable`).
+- `"theme"`: Supplies dynamic color token overrides via `PicAudioThemeVtable` and `host->set_theme_overrides`.
+- `"ui"`: Exposes custom card actions and/or a standalone popup window (`PicAudioUiVtable`).
+- `"codec"`: Registers an audio decoder and metadata probe into `AudioLoader` (`PicAudioCodecVtable`).
+- `"settings"`: Exposes a declarative configuration schema rendered natively in the host's Configure dialog (`PicAudioSettingsVtable`).
 
 ---
 
-## Versioning Rules
+## API Versioning Rules
 
-PicAudio uses independent API versioning:
-- **`targetApiVersion` Major Version**: Must match the host's `PICAUDIO_PLUGIN_API_VERSION_MAJOR` (currently `1`).
-- If an incompatible major version is detected on startup, PicAudio refuses to load the plugin and logs a clear error in the **Plugins & Extensions** preferences tab.
+- `targetApiVersion` major version must match `PICAUDIO_PLUGIN_API_VERSION_MAJOR` (currently `2`).
+- Minor version additions (such as `2.0.0` → `2.1.0`) preserve compatibility by appending new fields to `PicAudioHostApi`. Plugins targeting `2.0.0` continue to load on a `2.1.0` host; plugins calling v2.1 host functions must check `host->struct_size` first.
+- If a plugin targets an incompatible major version, PicAudio skips loading it and shows an **Incompatible API** badge with diagnostics in **Preferences → Plugins & Extensions**.

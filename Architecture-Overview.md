@@ -62,8 +62,11 @@ PicAudio features a high-fidelity hardware audio pipeline designed for bit-perfe
      - **ALSA Direct Hardware (`hw:X,Y` / `plughw:X,Y`)**: Direct memory mapping and ring buffer writes bypassing desktop mixers for bit-perfect integer PCM.
      - **PipeWire Lock-Free Client**: Native `libpipewire-0.3` stream client with SPA channel position mapping and low-latency quantum negotiation.
 
-2. **Multi-Channel DSP Matrix Processor (`ChannelMatrixProcessor`)**:
+2. **Multi-Channel DSP Matrix Processor (`ChannelMatrixDsp`)**:
+   - Extends native engine `DspNode` integrated directly into the `DspChain` pipeline.
    - Complete channel layout support from Mono (1.0) up to 7.1 Surround (FL, FR, FC, LFE, RL, RR, SL, SR).
+   - Dynamic downstream stream format negotiation: `outputFormat(input)` adapts downstream pipeline channel counts cleanly.
+   - Fast in-place mixing when input and output channel counts match, with buffer allocation via `ProcessingBufferList` when rechanneling.
    - Arbitrary $8 \times 8$ gain routing matrix with normalized mixing presets:
      - **Passthrough**: Direct channel identity mapping.
      - **Downmix to Stereo (ITU-R BS.775)**: Normalized downmix coefficients ($1 / (1 + \sqrt{2}) \approx 0.4142$) preventing digital summing clip.
@@ -71,28 +74,30 @@ PicAudio features a high-fidelity hardware audio pipeline designed for bit-perfe
      - **Upmix to 5.1 Surround**: Center dialogue extraction, subwoofer LFE summing, and out-of-phase ambient surround synthesis.
      - **Upmix to 7.1 Cinema**: Extended side-surround matrix synthesis for cinema spatialization.
    - Anti-clipping soft-knee hyperbolic tangent limiter preventing digital wrapping under extreme matrix gain boosts.
-   - Live 8-channel input and output RMS VU metering.
+   - Live 8-channel input and output RMS VU metering via atomic level relays.
    - Interactive matrix routing UI (`ChannelMatrixDialog.qml`) featuring clickable gain buttons, right-click precision gain sliders, live meter bars, and JSON preset export/import.
 
-3. **Dynamic Parametric Equalizer (`ParametricEqualizer`)**:
+3. **Dynamic Parametric Equalizer (`EqualizerDsp`)**:
+   - Extends native engine `DspNode` integrated directly into the `DspChain` pipeline.
    - Multi-resolution ISO standard frequency bands:
      - **10 Bands (ISO 1 Octave)**: 31 Hz to 16 kHz ($Q = 1.414$).
      - **15 Bands (ISO 2/3 Octave)**: 25 Hz to 16 kHz ($Q = 2.14$).
      - **31 Bands (ISO 1/3 Octave)**: 20 Hz to 20 kHz ($Q = 4.32$).
-   - Peaking biquad IIR filters calculated via standard audio cookbook mathematics with $\pm12$ dB gain control and master preamplification ($\pm12$ dB).
+   - 64-bit Direct Form II Transposed peaking biquad IIR filters with $\pm15$ dB band gain control and master preamplification ($\pm15$ dB).
    - Logarithmic curve interpolation for audio presets (Rock, Pop, Jazz, Classical, Vocal, Bass Boost, Treble Boost) maintaining identical acoustic profiles across 10, 15, and 31 band counts.
-   - **Lock-Free Atomic Double Buffering**: Filter configuration updates (bands, gains, Q, preamp, mode) utilize ping-pong double buffering with atomic acquire/release semantics. The real-time audio thread reads active filter coefficients lock-free with zero mutex contention.
-   - **Bit-Perfect Fast Passthrough**: Audio processing pipeline skips DSP math entirely when EQ is bypassed and external DSP is inactive, performing direct bit-perfect frame copying.
-   - Anti-clipping soft-knee hyperbolic tangent limiter preventing harsh digital distortion under heavy gain boosts.
+   - **Lock-Free Atomic Configuration Swapping**: Live parameter updates utilize lock-free atomic double buffering (`supportsLiveSettings() == true`) with atomic acquire/release synchronization. The real-time audio thread reads active filter coefficients lock-free with zero mutex contention.
+   - **Bit-Perfect Fast Passthrough**: Audio processing pipeline skips DSP math entirely when bypassed, performing zero-overhead bit-perfect frame copying.
+   - Anti-clipping soft-knee hyperbolic tangent limiter and anti-denormal guards preventing harsh digital distortion.
 
-4. **External DSP Plugin Pipeline & CLAP Host (`DspManager` / `ClapPluginHost`)**:
-   - Native support for drop-in external audio DSP plugins adhering to the CLAP (CLever Audio Plugin) standard.
-   - Zero-installation portability for pre-packaged AppImage and standalone bundles: plugins are scanned and loaded from standard locations (`~/.config/PicAudio/dsp/`, `~/.clap/`, `/usr/lib/clap/`, and adjacent portable `dsp/` directories).
-   - **Dedicated Real-Time DSP Audio Thread**: Audio decoding, matrix processing, equalizer, and external CLAP DSP chains run on a dedicated high-priority worker thread decoupled from the Qt GUI thread via lock-free ring buffers (`m_ringBuffer` and `m_outputRingBuffer`). Direct connections deliver decoded PCM frames directly from decoder threads into the ring buffer, ensuring typing, clicking, window drags, and UI repaints never cause audio dropouts.
-   - **Lock-Free Chain Snapshots**: Dynamic enabling, disabling, and reordering of DSP plugins take effect atomically via double-buffered chain snapshots without blocking real-time audio rendering.
-   - **Lazy Instantiation & Multi-Plugin Concurrency**: Plugin discovery is separated from instantiation. Scanning 200+ plugins creates zero threads and minimal memory footprint; instances are loaded on-demand when enabled or when opening their UI, preventing thread exhaustion or memory bloat.
-   - **Independent Floating Window Management**: Plugin GUI windows run as standalone top-level desktop windows with independent minimize (`_`), maximize, and close (`X`) controls without capturing modal focus or freezing host player interactions.
-   - Flexible routing sequence configurability: EQ precedes external DSPs, or external DSPs precede EQ, controllable dynamically via Settings and the Equalizer overlay.
+4. **Native DSP Chain Pipeline & Execution Sequence (`DspChain` / `BitPerfectAudioAdapter`)**:
+   - Native integration with `PicAudioEngine::DspRegistry` registering `"equalizer"` and `"channel_matrix"` with stable instance IDs (`kEqualizerInstanceId = 1001`, `kChannelMatrixInstanceId = 1002`).
+   - **Dedicated Real-Time DSP Audio Processing**: Executed inside `PipelineRenderer::processChunks` on the audio thread before hardware output sinks and visualizer analysis taps.
+   - **Lock-Free Live Parameter Dispatching**: Runtime parameter adjustments (gain adjustments, preamp changes, matrix coefficient modifications) are dispatched via `Engine::LiveDspSettingsUpdate` queues without stopping playback or causing dropouts.
+   - **Flexible Dynamic Routing Sequence**: User-configurable execution ordering:
+     - `Equalizer → Channel Matrix`: EQ bands shape individual source channels prior to surround panning or matrix downmixing.
+     - `Channel Matrix → Equalizer`: Channel downmixing/upmixing occurs first, followed by equalization on the resulting output channels.
+   - **Master Bypass**: Global and per-node DSP enable toggles allowing immediate bit-perfect passthrough directly to hardware sinks.
+   - Pull-based visualization architecture: spectrum analyzers and peak meters pull analysis data from `VisualisationSession`, automatically visualizing the active EQ curve and matrix transformations without high-frequency Qt signal overhead.
 
 5. **Cross-Platform Bit-Perfect Backends & Formal Engine Architecture**:
    - `DirectHardwareAudioEngine` / `StudioMasterAudioEngine` (formal aliases for `BitPerfectAudioEngine`) orchestrates hardware audio output, sample-accurate gapless transitions, DSP stages, and in-process decoding.

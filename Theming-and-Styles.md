@@ -37,6 +37,10 @@ Text {
 | `Theme.textMuted` | `color` | Dimmed/subtle auxiliary text |
 | `Theme.panelBorder` | `color` | Container borders and divider lines |
 | `Theme.selection` | `color` | Highlight and selection background |
+| `Theme.sliderTrack` | `color` | Unfilled groove background for sliders and progress controls |
+| `Theme.sliderTrackFilled` | `color` | Active/filled progress bar for sliders and seekbars |
+| `Theme.sliderHandle` | `color` | Normal thumb handle color for sliders |
+| `Theme.sliderHandleHover` | `color` | Hovered thumb handle color for sliders |
 
 ---
 
@@ -60,7 +64,11 @@ Themes are stored as JSON files under `themes/` or the user config path (`~/.loc
     "textSecondary": "#d8dee9",
     "textMuted": "#4c566a",
     "panelBorder": "#4c566a",
-    "selection": "#434c5e"
+    "selection": "#434c5e",
+    "sliderTrack": "#4c566a",
+    "sliderTrackFilled": "#88c0d0",
+    "sliderHandle": "#88c0d0",
+    "sliderHandleHover": "#81a1c1"
   }
 }
 ```
@@ -71,4 +79,4 @@ PicAudio supports instant hot-reloading: changing the theme in **Preferences →
 
 ## Dynamic Theme Overrides via Plugins
 
-PicAudio also supports runtime dynamic theme overrides through `IThemePlugin` (e.g., synchronizing colors with Pywal palettes, desktop wallpaper accents, or OS system accents). Plugins can override individual semantic color tokens at runtime via `PicAudioThemeUpdateCallback`. See [[Plugin Developer Guide|Plugin-Developer-Guide#6-dynamic-theming-integration-ithemeplugin]] for details.
+PicAudio supports runtime dynamic theme overrides through the C ABI `PICAUDIO_CAP_THEME` capability (`PicAudioThemeVtable` and `host->set_theme_overrides`). Plugins can synchronize colors with Pywal palettes, desktop wallpaper accents, or OS accents, and overrides are automatically cleared when the plugin is unloaded. See [[Plugin Developer Guide|Plugin-Developer-Guide#6-dynamic-theming-picaudio_cap_theme]] for details.

@@ -9,6 +9,7 @@ This wiki contains documentation for users, audio enthusiasts, and third-party p
 ## Documentation Index
 
 ### For Users & Enthusiasts
+- **[[Library, Playlists and Tagging|Library-Playlists-and-Tagging]]**: Comprehensive guide to static playlists (M3U/PLS/XSPF), smart auto-playlists, 5-star ratings, file watching, multi-track tag editing, mini-player, and library health inspection.
 - **[[Installing and Managing Plugins|Installing-and-Managing-Plugins]]**: Step-by-step guide to installing, configuring, and toggling third-party extensions.
 - **[[Theming and Styles|Theming-and-Styles]]**: How to customize colors, fonts, and borders or author custom JSON themes.
 
